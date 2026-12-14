@@ -123,7 +123,7 @@ function openMenu(name: string, sections: Section[]) {
       {
         popover: {
           title,
-          description: `Pick a part. Each one takes a few steps, and <b>Start the tour</b>, at the top of the page, opens this list again.${intro}${picture ? `<div class="sandbox-tour-menu-body">${picture}${parts}</div>` : parts}`,
+          description: `Choose a part. Each part has a few steps. To return to this list, select <b>Start the tour</b> at the top of the page.${intro}${picture ? `<div class="sandbox-tour-menu-body">${picture}${parts}</div>` : parts}`,
           onPopoverRender: (popover) => {
             rememberPictures(popover, menu);
             for (const button of popover.description.querySelectorAll<HTMLButtonElement>("button[data-section]")) {
@@ -204,7 +204,7 @@ function createBanner(onClick: () => void) {
   const banner = document.createElement("div");
   banner.className = "sandbox-tour-banner";
   const text = Object.assign(document.createElement("span"), {
-    textContent: "New to this sandbox? A guided tour shows its main parts in a few steps.",
+    textContent: "New to this sandbox? Take a guided tour of its main parts.",
   });
   const button = Object.assign(document.createElement("button"), { type: "button", textContent: "Start the tour" });
   button.addEventListener("click", onClick);

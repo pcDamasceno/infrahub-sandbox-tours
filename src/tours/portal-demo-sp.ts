@@ -30,7 +30,7 @@ const portal: Section = {
     {
       popover: {
         title: "Welcome to the service portal",
-        description: `In this portal you request customer services on the MPLS backbone of the service provider sandbox. Each request opens a branch and a proposed change in Infrahub, where you review it before it is merged.${picture(serviceRequest)}`,
+        description: `Request customer services on the MPLS backbone of the service provider sandbox. Each request creates a branch and a proposed change in Infrahub, where you review it before you merge it.${picture(serviceRequest)}`,
         popoverClass: WIDE,
       },
     },
@@ -49,7 +49,7 @@ const portal: Section = {
       popover: {
         title: "Branch",
         description:
-          "The dashboard lists the services of the branch you select. A new service is on its own branch until its proposed change is merged into main.",
+          "Select a branch to list its services. A new service stays on its own branch until someone merges its proposed change into main.",
       },
     },
     {
@@ -109,7 +109,7 @@ const l3vpn: Section = {
       popover: {
         title: "Site 1",
         description:
-          "Name the first site, such as acme-lon. The form opens with two sites, the fewest an L3VPN can have, and the next steps fill in the first one.",
+          "Name the first site, such as acme-lon. The form opens with two sites, the fewest an L3VPN can have, and the next steps cover the first one.",
       },
     },
     {
@@ -140,7 +140,7 @@ const l3vpn: Section = {
       onHighlightStarted: fieldAtTop,
       popover: {
         title: "PE-CE routing",
-        description: `Choose how the PE router and the router of the site exchange routes: eBGP, static routes that you list, or connected.${picture(l3vpnFormRouting)}`,
+        description: `Choose how the PE router and the customer router exchange routes: eBGP, static routes that you list, or connected.${picture(l3vpnFormRouting)}`,
         side: "bottom",
         popoverClass: WIDE,
       },
@@ -151,7 +151,7 @@ const l3vpn: Section = {
       popover: {
         title: "BGP peer ASN",
         description:
-          "For eBGP, leave 0 to have the L3VPN Generator take the customer AS from customer_asn_pool, or enter the AS the customer already uses. Then fill in site 2 the same way, on another PE router, such as pe-08 in Zurich.",
+          "For eBGP, leave 0 to have the L3VPN Generator allocate the customer AS from customer_asn_pool, or enter the AS the customer already uses. Then fill in site 2 the same way, on another PE router, such as pe-08 in Zurich.",
       },
     },
     {
@@ -160,7 +160,7 @@ const l3vpn: Section = {
       onHighlightStarted: fieldAtTop,
       popover: {
         title: "Create the L3VPN",
-        description: `Create L3VPN opens a branch with the L3VPN and its sites, and the L3VPN Generator builds the service on it. The portal then links to the proposed change: review and merge it in Infrahub.${picture(l3vpnFormResult)}`,
+        description: `Create L3VPN creates a branch with the L3VPN and its sites, and the L3VPN Generator builds the service on that branch. The portal then links to the proposed change: review and merge it in Infrahub.${picture(l3vpnFormResult)}`,
         side: "bottom",
         popoverClass: WIDE,
       },
@@ -171,7 +171,7 @@ const l3vpn: Section = {
 const addPe: Section = {
   id: "add-pe",
   title: "Add a PE router",
-  summary: "Fill in Add PE field by field, and view the new router join the backbone.",
+  summary: "Fill in Add PE field by field, and view how the new router joins the backbone.",
   steps: [
     {
       element: '[data-testid="stSidebarNav"] a[href$="/Add_PE"]',
@@ -187,7 +187,7 @@ const addPe: Section = {
       popover: {
         title: "Backbone",
         description:
-          "Choose the backbone of the new router: this sandbox has one, mpls-backbone-1. The list of uplinks, below, offers its PE routers.",
+          "Choose the backbone of the new router: this sandbox has one, mpls-backbone-1. The uplinks field, below, lists its PE routers.",
       },
     },
     {
@@ -196,7 +196,7 @@ const addPe: Section = {
       onHighlightStarted: fieldAtTop,
       popover: {
         title: "Name the router",
-        description: `Type a name that no device has yet, in lowercase letters, digits and hyphens, such as pe-09. The description below is optional.${picture(peFormRouter)}`,
+        description: `Type a name that no other device uses, in lowercase letters, digits and hyphens, such as pe-09. The description below is optional.${picture(peFormRouter)}`,
         side: "bottom",
         popoverClass: WIDE,
       },
@@ -232,7 +232,7 @@ const addPe: Section = {
       onHighlightStarted: fieldAtTop,
       popover: {
         title: "Uplinks",
-        description: `Pick two to four PE routers of the backbone to link the new router to, such as pe-07 and pe-08.${picture(peFormUplinks)}`,
+        description: `Choose two to four PE routers of the backbone to link the new router to, such as pe-07 and pe-08.${picture(peFormUplinks)}`,
         side: "bottom",
         popoverClass: WIDE,
       },
@@ -243,7 +243,7 @@ const addPe: Section = {
       onHighlightStarted: fieldAtTop,
       popover: {
         title: "Add the router",
-        description: `Add PE opens a branch with an onboarding request, and the PE Generator builds the router on it. The portal then links to the proposed change: review and merge it in Infrahub.${picture(peFormResult)}`,
+        description: `Add PE creates a branch with an onboarding request, and the PE Generator builds the router on that branch. The portal then links to the proposed change: review and merge it in Infrahub.${picture(peFormResult)}`,
         side: "bottom",
         popoverClass: WIDE,
       },

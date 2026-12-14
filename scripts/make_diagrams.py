@@ -1,7 +1,7 @@
 """Writes the diagrams of the demo-sp tours to the directory given as the argument, in the style of docs/docs/img/demo-sp.svg (infrahub-sandbox-pipelines)."""
 
 import sys
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 
 OUT = Path(sys.argv[1])
@@ -976,4 +976,198 @@ write(
     "ce-ib-zrh. 1 to 4 are in the namespace default. Each L3VPN has a namespace of its own for its LANs, so two customers "
     "can use the same addresses. The gateway of each LAN, its .1, is on the customer router.",
     body,
+)
+
+
+# 9. What each field of the forms of the service portal adds to the backbone -----------------------------
+# The examples are values a visitor could enter: no picture names a value that a pool gives, since it can differ between deployments.
+SITES = [("pe-01", 50, 165, "acme-lon", "192.168.10.0/24"), ("pe-08", 510, 165, "acme-zrh", "192.168.20.0/24")]
+NEW_PE = (505, 225)
+UPLINKS = ["pe-07", "pe-08"]
+
+
+def form_picture(name, title, subtitle, notes, desc, chosen=(), back="", under="", over=""):
+    """The backbone of the financial dataset, its core links faint, with what a form adds drawn over it."""
+    body = text(20, 24, title, 14, 700) + text(20, 42, subtitle, 11, 400, MUTED) + back
+    for a, b in CORE_LINKS:
+        (x1, y1), (x2, y2) = xy(a), xy(b)
+        body += path(f"M{x1} {y1} L{x2} {y2}", stroke=FAINT, width=2)
+    body += under
+    for router, (x, y, city, _) in ROUTERS.items():
+        if router in chosen:
+            body += f'<circle cx="{x}" cy="{y}" r="22" fill="{ORANGE_BG}"/>'
+        body += pe(x, y, r=14, stroke=TEAL)
+        body += router_labels(router, city, ORANGE if router in chosen else MUTED)
+    body += over
+    body += lines(20, 304, notes, size=10.5, fill=MUTED, gap=14)
+    write(name, 304 + len(notes) * 14 + 4, title, desc, body)
+
+
+def l3vpn_sites(linked=False, subnets=False, labels=False):
+    """The two customer sites of the example, dashed because the request does not create their routers."""
+    out = ""
+    for pe_name, x, y, site_name, subnet in SITES:
+        px, py = xy(pe_name)
+        out += path(f"M{px} {py} L{x} {y}", stroke=ORANGE, width=3 if linked else 2, dash=not linked)
+        out += ce(x, y, dash=True)
+        out += text(x, y - 20, site_name, 10, 700, INK, "middle")
+        mid = (x + px) / 2
+        if labels:
+            out += text(mid, y - 6, "/30", 10, 700, ORANGE, "middle") + text(mid, y + 17, "eBGP", 10, 700, ORANGE, "middle")
+        if subnets:
+            out += box(x - 43, y + 21, 86, 17, stroke=ORANGE, fill=ORANGE_BG, rx=8.5, width=1.2)
+            out += text(x, y + 33, subnet, 9.5, 700, ORANGE, "middle")
+    return out
+
+
+def autonomous_systems():
+    out = box(110, 52, 340, 228, stroke=TEAL, fill=TEAL_BG, rx=18, width=1.5) + text(124, 72, "AS 65000", 12, 700, TEAL)
+    for _, x, y, _, _ in SITES:
+        out += box(x - 46, y - 34, 92, 78, stroke=ORANGE, fill="white", dash=True, rx=12, width=1.2)
+        out += text(x, y - 40, "customer AS", 10, 600, ORANGE, "middle")
+    return out
+
+
+form_picture(
+    "l3vpn-form-sites.svg",
+    "Site 1 on pe-01, site 2 on pe-08",
+    "Example: the L3VPN acme-prod. Each site connects to the PE router you choose for it.",
+    ["Each site needs a PE router of its own. The customer routers, dashed, belong to the customer:",
+     "the request does not create them in Infrahub."],
+    "The backbone of 8 PE routers, with the two sites of an example L3VPN named acme-prod: the site acme-lon connects to "
+    "pe-01 in London, and the site acme-zrh to pe-08 in Zurich. Each site needs a PE router of its own. The customer routers "
+    "of the sites belong to the customer, and the request does not create them in Infrahub.",
+    chosen=("pe-01", "pe-08"),
+    under=l3vpn_sites(),
+)
+form_picture(
+    "l3vpn-form-subnet.svg",
+    "The customer subnet of each site",
+    "Example: 192.168.10.0/24 behind acme-lon, 192.168.20.0/24 behind acme-zrh.",
+    ["The portal saves both subnets in the IPAM namespace vrf-acme-prod, which it creates for the",
+     "L3VPN, so they can overlap the addresses of other customers."],
+    "The two sites of the example L3VPN acme-prod, with their customer subnets: 192.168.10.0/24 behind the site acme-lon, on "
+    "pe-01 in London, and 192.168.20.0/24 behind the site acme-zrh, on pe-08 in Zurich. The portal saves both subnets in the "
+    "IPAM namespace vrf-acme-prod, which it creates for the L3VPN, so they can overlap the addresses of other customers.",
+    chosen=("pe-01", "pe-08"),
+    under=l3vpn_sites(subnets=True),
+)
+form_picture(
+    "l3vpn-form-routing.svg",
+    "PE-CE routing: eBGP",
+    "The Generator links each site to its PE router on a /30 from pe_ce_pool, and runs eBGP over it.",
+    ["Solid orange: each PE-CE link, with eBGP between AS 65000 and the customer AS.",
+     "The customer AS comes from customer_asn_pool, unless you enter a BGP peer ASN. A static or a",
+     "connected site gets no BGP session: a static site keeps the routes you list."],
+    "The two sites of the example L3VPN acme-prod with eBGP. The L3VPN Generator links the site acme-lon to pe-01 and the "
+    "site acme-zrh to pe-08, each on a /30 from pe_ce_pool, and creates an eBGP session over each link, between the AS 65000 "
+    "of the PE routers and the customer AS. The customer AS comes from customer_asn_pool, unless you enter a BGP peer ASN. "
+    "A static or a connected site gets no BGP session: a static site keeps the routes you list.",
+    chosen=("pe-01", "pe-08"),
+    back=autonomous_systems(),
+    under=l3vpn_sites(linked=True, subnets=True),
+)
+vrf = ""
+for pe_name in ("pe-01", "pe-08"):
+    px, py = xy(pe_name)
+    vrf += box(px - 44, py - 42, 88, 17, stroke=TEAL, fill=TEAL_BG, rx=8.5, width=1.2)
+    vrf += text(px, py - 30, "VRF acme-prod", 9.5, 700, TEAL, "middle")
+mp_bgp = f'<path d="M135 165 L425 165" fill="none" stroke="{BGP}" stroke-width="2" stroke-dasharray="5 4"/>'
+mp_bgp += box(212, 171, 136, 18, stroke="none", fill="white", rx=4) + text(280, 184, "MP-BGP, VPNv4", 10, 700, BGP, "middle")
+form_picture(
+    "l3vpn-form-result.svg",
+    "What the L3VPN Generator adds to the backbone",
+    "The VRF acme-prod on pe-01 and pe-08, with the route target 65000:<VPN ID>.",
+    ["MP-BGP between the loopbacks of pe-01 and pe-08 carries the routes of the VRF, and LDP labels",
+     "carry its traffic across the backbone. The VPN ID comes from vpn_id_pool."],
+    "The example L3VPN acme-prod once the L3VPN Generator has run on the branch of the request. The VRF acme-prod is on "
+    "pe-01 in London and pe-08 in Zurich, with the route target 65000 followed by the VPN ID, which comes from vpn_id_pool. "
+    "Each site links to its PE router on a /30, with eBGP. MP-BGP between the loopbacks of pe-01 and pe-08 carries the "
+    "routes of the VRF, and LDP labels carry its traffic across the backbone.",
+    chosen=("pe-01", "pe-08"),
+    under=l3vpn_sites(linked=True, subnets=True, labels=True) + mp_bgp,
+    over=vrf,
+)
+
+
+def new_pe(dash=True):
+    x, y = NEW_PE
+    out = f'<circle cx="{x}" cy="{y}" r="22" fill="{ORANGE_BG}"/>' + pe(x, y, r=14, stroke=ORANGE, dash=dash)
+    return out + text(x, y + 30, "pe-09", 11, 700, INK, "middle") + text(x, y + 43, "Dublin", 10, 600, ORANGE, "middle")
+
+
+def uplinks(color=ORANGE, label=True):
+    out = ""
+    for router in UPLINKS:
+        (x1, y1), (x2, y2) = NEW_PE, xy(router)
+        out += path(f"M{x1} {y1} L{x2} {y2}", stroke=color, width=3)
+    if label:
+        out += text(472, 190, "/31", 10, 700, color) + text(430, 241, "/31", 10, 700, color, "middle")
+    return out
+
+
+form_picture(
+    "pe-form-router.svg",
+    "pe-09, a new PE router in Dublin",
+    "Example: the name, site, platform and device type describe the router.",
+    ["The Generator gives its Loopback0 a /32 from pe_loopback_pool. The router links to the backbone",
+     "through the uplinks you pick next."],
+    "The backbone of 8 PE routers, with an example new PE router named pe-09 in Dublin, not linked to the backbone yet. The "
+    "PE Generator gives its Loopback0 a /32 from pe_loopback_pool. The router links to the backbone through the uplinks the "
+    "visitor picks.",
+    over=new_pe(),
+)
+form_picture(
+    "pe-form-uplinks.svg",
+    "Uplinks: a core link to each PE router you pick",
+    "Example: pe-07 and pe-08. Each core link gets a /31 from backbone_p2p_pool.",
+    ["Pick two to four PE routers of the backbone. Each core link has a port on each end."],
+    "The example new PE router pe-09 in Dublin, with two uplinks: a core link to pe-07 in Dublin and one to pe-08 in Zurich. "
+    "Each core link gets a /31 from backbone_p2p_pool, and a port on each end. The visitor picks two to four PE routers of "
+    "the backbone.",
+    chosen=UPLINKS,
+    under=uplinks(),
+    over=new_pe(),
+)
+ibgp = ""
+for router in ROUTERS:
+    (x1, y1), (x2, y2) = NEW_PE, xy(router)
+    ibgp += f'<path d="M{x1} {y1} L{x2} {y2}" fill="none" stroke="{BGP}" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.6"/>'
+form_picture(
+    "pe-form-result.svg",
+    "What the PE Generator adds to the backbone",
+    "IS-IS and LDP on the new core links, and iBGP between pe-09 and every PE router.",
+    ["With MP-BGP to every PE router, pe-09 can carry L3VPNs. The portal then renders the configurations",
+     "again, those of the other PE routers included, and opens the proposed change."],
+    "The example new PE router pe-09 in Dublin once the PE Generator has run on the branch of the request. IS-IS and LDP run "
+    "on its core links to pe-07 and pe-08, and pe-09 has iBGP sessions with every PE router of the backbone, which carry "
+    "VPNv4 and VPNv6, so pe-09 can carry L3VPNs. The portal then renders the configurations again, those of the other PE "
+    "routers included, and opens the proposed change.",
+    chosen=UPLINKS,
+    under=ibgp + uplinks(ISIS, label=False),
+    over=new_pe(dash=False),
+)
+
+
+# 10. The main picture of the demo-sp tour: the picture of the documentation, with the service portal above it ----------
+# scripts/demo-sp.svg is a copy of docs/docs/img/demo-sp.svg in infrahub-sandbox-pipelines, 900 x 665.
+source = (Path(__file__).parent / "demo-sp.svg").read_text(encoding="utf-8")
+drawing = source[source.index("<g "):source.rindex("</svg>")]
+source_desc = unescape(source[source.index('<desc id="desc">') + len('<desc id="desc">'):source.index("</desc>")])
+BAND = 92
+PORTAL_X = 457  # between the two customers of the legend, above the backbone, whose box starts at y 93
+body = box(PORTAL_X - 150, 14, 300, 58, stroke=SLATE, fill=SLATE_BG, rx=12)
+body += text(PORTAL_X, 38, "Service portal", 16, 700, INK, "middle")
+body += text(PORTAL_X, 58, "Create L3VPN · Create SD-WAN · Add PE", 12.5, 400, MUTED, "middle")
+body += path(f"M{PORTAL_X} 74 V{BAND + 91}", stroke=SLATE, width=2, marker="arrow-slate")
+body += text(PORTAL_X + 10, 100, "each request opens a branch in Infrahub", 12, 600, SLATE)
+body += f'<g transform="translate(0 {BAND})">{drawing}</g>'
+write(
+    "demo-sp.svg",
+    665 + BAND,
+    "Service Provider sandbox: service portal, backbone and customer services",
+    "The service portal, with the forms Create L3VPN, Create SD-WAN and Add PE: each request opens a branch in Infrahub. "
+    "Below it, " + source_desc[0].lower() + source_desc[1:],
+    body,
+    width=900,
 )

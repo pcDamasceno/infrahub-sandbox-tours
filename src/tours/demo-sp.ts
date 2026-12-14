@@ -3,7 +3,7 @@ import artifactGroups from "../images/artifact-groups.svg?raw";
 import backboneModel from "../images/backbone-model.svg?raw";
 import configExample from "../images/config-example.svg?raw";
 import configPipeline from "../images/config-pipeline.svg?raw";
-// A copy of docs/docs/img/demo-sp.svg in infrahub-sandbox-pipelines, bundled because the documentation serves it under a name that changes with its content.
+// The picture of the documentation in infrahub-sandbox-pipelines, with the service portal above it; bundled because the documentation serves its picture under a name that changes with its content.
 import topology from "../images/demo-sp.svg?raw";
 import generatorDefinition from "../images/generator-definition.svg?raw";
 import generatorFlow from "../images/generator-flow.svg?raw";
@@ -30,6 +30,7 @@ const inRepository = (path: string, label: string) =>
   `<a href="${REPOSITORY_URL}/blob/main/${path}" target="_blank" rel="noopener">${label}</a>`;
 
 export const topologyPicture = picture(topology);
+export const portalLink = `<div class="sandbox-tour-link">Service portal: <a href="${PORTAL_URL}" target="_blank" rel="noopener">${new URL(PORTAL_URL).host}</a></div>`;
 
 // Every list page of Infrahub reuses the same elements, so the selector finds the page of a kind by the link to its schema.
 const onListOf = (kind: string, testid = "object-items") =>
@@ -48,7 +49,7 @@ const GROUP_MEMBERS =
 const welcome: TourStep = {
   popover: {
     title: "Welcome to the service provider sandbox",
-    description: `This sandbox runs Infrahub with an MPLS backbone of eight PE routers and the L3VPN and SD-WAN services of its customers. You request a service in the <a href="${PORTAL_URL}" target="_blank" rel="noopener">service portal</a>, then review here what the request created before it is merged.${topologyPicture}`,
+    description: `This sandbox runs Infrahub with an MPLS backbone of eight PE routers and the L3VPN and SD-WAN services of its customers. You request a service in the <a href="${PORTAL_URL}" target="_blank" rel="noopener">service portal</a>, then review here what the request created before it is merged.${portalLink}${topologyPicture}`,
     popoverClass: WIDE,
   },
 };

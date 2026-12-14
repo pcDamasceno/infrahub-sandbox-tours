@@ -4,31 +4,33 @@ import driverCss from "driver.js/dist/driver.css?inline";
 import { addKapaWidget } from "./kapa";
 import { openPage, type Section, type TourStep } from "./tour";
 import { tourNameFromHost } from "./tour-name";
-import demoSp, { topologyPicture as demoSpTopology } from "./tours/demo-sp";
+import demoSp, { portalLink as demoSpPortalLink, topologyPicture as demoSpTopology } from "./tours/demo-sp";
 import portalDemoSp from "./tours/portal-demo-sp";
 import { track } from "./track";
 
 // A tour starts once its first element exists: Infrahub tours point at the logged-in interface, and visitors arrive on the login page.
 const INFRAHUB_LOGGED_IN = '[data-testid="authenticated-menu-trigger"]';
 const PORTAL_LOADED = '[data-testid="stSidebarNav"]';
+// Streamlit opens the options of a select field at the end of the page, outside the field a step highlights, and a click outside it ends the tour.
+const STREAMLIT_OPTIONS = '[data-testid="stSelectboxVirtualDropdown"], [data-testid="stMultiSelectDropdown"]';
 
 const ELEMENT_WAIT_MS = 10_000;
 
-// A tour in one part starts without a menu.
-const onePart = (steps: TourStep[]): Section[] => [{ id: "tour", title: "", summary: "", steps }];
-
 // A portal host, such as portal-demo-sp.opsmill.app, matches its "portal-" tour before the Infrahub tour of the same demo.
-// The picture of a tour in parts, such as the topology of its demo, shows beside the menu of its parts.
-const tours: Record<string, { startsAfter: string; sections: Section[]; picture?: string }> = {
-  "demo-sp": { startsAfter: INFRAHUB_LOGGED_IN, sections: demoSp, picture: demoSpTopology },
-  "portal-demo-sp": { startsAfter: PORTAL_LOADED, sections: onePart(portalDemoSp) },
+// The picture of a tour in parts, such as the topology of its demo, shows beside the menu of its parts, and its intro, such as a link to the service portal of the demo, above them.
+const tours: Record<string, { startsAfter: string; sections: Section[]; picture?: string; intro?: string }> = {
+  "demo-sp": { startsAfter: INFRAHUB_LOGGED_IN, sections: demoSp, picture: demoSpTopology, intro: demoSpPortalLink },
+  "portal-demo-sp": { startsAfter: PORTAL_LOADED, sections: portalDemoSp },
 };
 
 // Driver.js limits popovers to 300 px, too narrow for a picture.
 // Streamlit's sidebar (z-index 999991) sits above the overlay Driver.js sets inline (10000), so the overlay would not dim it.
-// The banner comes first in the page, and the app below it loses its height: Infrahub fills the window with #root > .h-screen, Streamlit with stApp.
+// The banner comes first in the page, and the app below it loses its height: Infrahub fills the window with #root > .h-screen, Streamlit with stApp and with its main column.
+// A Streamlit field that a step scrolls to the top stops below the header of the page, which is 60 px high, and during a tour the page gets room below its last field to scroll it there.
+// The options of a Streamlit select field open below it, where the popover of its step is, so they go above the popover (1000000000).
 const BANNER_HEIGHT = "40px";
 const tourCss = `
+${STREAMLIT_OPTIONS} { z-index: 1000000001 !important; }
 .driver-popover.sandbox-tour-wide { width: min(560px, 90vw); max-width: none; }
 .driver-popover.sandbox-tour-wide img { display: block; width: 100%; height: auto; margin-top: 8px; }
 .driver-popover.sandbox-tour-wider { width: min(780px, 94vw); }
@@ -49,6 +51,8 @@ const tourCss = `
 .sandbox-tour-menu-body img { display: block; width: 100%; height: auto; }
 .sandbox-tour-menu-body .sandbox-tour-parts { margin-top: 0; }
 @media (max-width: 760px) { .sandbox-tour-menu-body { grid-template-columns: minmax(0, 1fr); } }
+.sandbox-tour-link { margin-top: 8px; font-weight: 600; }
+.sandbox-tour-link a { color: #426db1; text-decoration: underline; }
 .sandbox-tour-picture > summary {
   display: inline-block; margin-top: 8px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 500; color: #426db1;
 }
@@ -74,6 +78,9 @@ const tourCss = `
 .dark .sandbox-tour-banner { background: #426db1; }
 #root > .h-screen { height: calc(100vh - ${BANNER_HEIGHT}); }
 [data-testid="stApp"] { top: ${BANNER_HEIGHT} !important; }
+[data-testid="stAppViewContainer"] > div:has(> [data-testid="stMain"]), [data-testid="stMain"] { height: 100% !important; }
+[data-testid="stMain"] [data-testid="stElementContainer"] { scroll-margin-top: 76px; }
+.driver-active [data-testid="stMainBlockContainer"] { padding-bottom: 70vh !important; }
 `;
 
 addKapaWidget();
@@ -102,7 +109,7 @@ function openMenu(name: string, sections: Section[]) {
     .map((section, i) => `<button type="button" data-section="${i}"><b>${section.title}</b>${section.summary}</button>`)
     .join("");
   const parts = `<div class="sandbox-tour-parts">${buttons}</div>`;
-  const picture = tours[name]?.picture;
+  const { picture, intro = "" } = tours[name] ?? {};
   const menu = driver({
     popoverClass: picture ? "sandbox-tour-menu sandbox-tour-menu-picture" : "sandbox-tour-menu",
     showButtons: ["close"],
@@ -110,7 +117,7 @@ function openMenu(name: string, sections: Section[]) {
       {
         popover: {
           title: "Tour of this sandbox",
-          description: `Pick a part. Each one takes a few steps, and <b>Start the tour</b>, at the top of the page, opens this list again.${picture ? `<div class="sandbox-tour-menu-body">${picture}${parts}</div>` : parts}`,
+          description: `Pick a part. Each one takes a few steps, and <b>Start the tour</b>, at the top of the page, opens this list again.${intro}${picture ? `<div class="sandbox-tour-menu-body">${picture}${parts}</div>` : parts}`,
           onPopoverRender: (popover) => {
             rememberPictures(popover, menu);
             for (const button of popover.description.querySelectorAll<HTMLButtonElement>("button[data-section]")) {
@@ -140,6 +147,7 @@ function run(name: string, sections: Section[], section: Section) {
     steps,
     // A step can be on a page the tour has just opened, and Infrahub loads the data of a page after it opens it.
     waitForElement: ELEMENT_WAIT_MS,
+    allowedElements: STREAMLIT_OPTIONS,
     onPopoverRender: (popover, { driver }) => rememberPictures(popover, driver),
     onNextClick: (_element, _step, { driver }) => show(driver, steps, (driver.getActiveIndex() ?? 0) + 1),
     onPrevClick: (_element, _step, { driver }) => show(driver, steps, (driver.getActiveIndex() ?? 0) - 1),

@@ -25,7 +25,8 @@ def svg(height: int, title: str, desc: str, body: str, width: int = W) -> str:
         "<defs>"
         f'<marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="{TEAL}"/></marker>'
         f'<marker id="arrow-slate" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="{SLATE}"/></marker>'
-        "</defs>\n"
+        + (f'<marker id="arrow-orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="{ORANGE}"/></marker>' if "arrow-orange" in body else "")
+        + "</defs>\n"
         f'<rect width="{width}" height="{height}" rx="12" fill="white"/>\n'
         f'<g font-family="Inter, Arial, sans-serif">{body}</g>\n</svg>\n'
     )
@@ -402,7 +403,7 @@ body += code(490, 108, [
     [("level    ", INK), ("level-2", LEVEL)],
     [("net_id   ", INK), ("49.0001.0100.0000.0001.00", NET)],
 ])
-body += path("M610 252 V286", marker="arrow") + text(618, 274, "data", 10.5, 600, MUTED)
+body += path("M610 252 V268 H226 V286", marker="arrow") + text(418, 263, "the result, as data", 10.5, 600, MUTED, "middle")
 body += panel(16, 290, 420, 140, "Jinja2 template", "templates/pe_arista_eos.j2")
 body += code(30, 336, [
     "{% set isis = data.MplsIsisProcess.edges[0].node %}",
@@ -738,7 +739,7 @@ def pool_badge(number, x, y):
 
 
 body = text(20, 24, "Where the values of each pool go", 14, 700)
-body += text(20, 42, "Each number marks where a pool gives its values, as in the list below the drawing.", 11, 400, MUTED)
+body += text(20, 42, "Each number marks where a pool gives its values.", 11, 400, MUTED)
 for ce_name, x, y, _, _, _, above in CUSTOMER_ROUTERS:  # (4) the customer AS of each customer router
     body += box(x - 46, y - 44 if above else y - 34, 92, 76, stroke=PURPLE, fill=PURPLE_BG, dash=True, rx=12, width=1.2)
 for a, b in CORE_LINKS:  # (2) the core links
@@ -1170,4 +1171,176 @@ write(
     "Below it, " + source_desc[0].lower() + source_desc[1:],
     body,
     width=900,
+)
+
+
+# 11. The Get around part: branches, the parts of the model, and the YAML behind them -------------------
+# 11a. Why a request works on its own branch, with the example the pictures of the forms use.
+body = text(20, 28, "Each request works on its own branch", 14, 700)
+body += text(20, 46, "Example: the L3VPN acme-prod, requested in the service portal", 11.5, 400, MUTED)
+MAIN_Y, BRANCH_Y, FORK_X, MERGE_X = 100, 172, 110, 470
+body += path(f"M24 {MAIN_Y} H536", width=3)
+body += text(24, MAIN_Y - 12, "main", 12.5, 700, TEAL)
+body += text((FORK_X + MERGE_X) / 2, MAIN_Y - 12, "main does not change until the merge", 11.5, 400, MUTED, "middle", italic=True)
+body += text(510, MAIN_Y - 12, "acme-prod in main", 11, 600, TEAL, "middle")
+body += path(f"M{FORK_X} {MAIN_Y} C{FORK_X} {BRANCH_Y}, {FORK_X + 20} {BRANCH_Y}, {FORK_X + 50} {BRANCH_Y} H{MERGE_X - 50} "
+             f"C{MERGE_X - 20} {BRANCH_Y}, {MERGE_X} {BRANCH_Y}, {MERGE_X} {MAIN_Y + 6}", stroke=ORANGE, width=3, marker="arrow-orange")
+body += text(FORK_X + 8, 134, "branch service/l3vpn-acme-prod", 12, 700, ORANGE)
+body += text(MERGE_X + 8, 140, "Merge", 12, 700, TEAL)
+for cx, title, detail in [
+    (190, "The request", ["L3VPN acme-prod", "and its two sites"]),
+    (300, "The Generator", ["VRF, ports, /30s,", "BGP sessions"]),
+    (410, "Review", ["diff, checks,", "configurations"]),
+]:
+    body += badge(cx, BRANCH_Y, [190, 300, 410].index(cx) + 1, ORANGE)
+    body += text(cx, BRANCH_Y + 30, title, 12, 600, INK, "middle")
+    body += lines(cx, BRANCH_Y + 46, detail, size=11, anchor="middle", gap=14)
+body += box(16, 250, 528, 74, stroke="none", fill=TEAL_BG, rx=8)
+body += lines(30, 272, [
+    "• Nothing reaches main until someone reviews the change and merges it.",
+    "• Each request has its own branch, so requests made at the same time do not mix.",
+    "• A branch that is not merged changes nothing in main.",
+], size=11.5, fill=INK, gap=18)
+write(
+    "branches.svg",
+    340,
+    "Each request works on its own branch",
+    "Example: the L3VPN acme-prod, requested in the service portal. A branch named service/l3vpn-acme-prod starts from main. "
+    "On it: 1. the request, the L3VPN acme-prod and its two sites; 2. the Generator adds the VRF, ports, /30s and BGP sessions; "
+    "3. review of the diff, the checks and the configurations. Then the branch is merged into main, which now holds acme-prod. "
+    "main does not change until the merge. Nothing reaches main until someone reviews the change and merges it. Each request "
+    "has its own branch, so requests made at the same time do not mix. A branch that is not merged changes nothing in main.",
+    body,
+)
+
+# 11b. What Infrahub holds, in general terms, so every Infrahub tour can show it: it names nothing of a demo.
+def block(x, y, w, h, title, rows, filled=False):
+    ink, muted = ("white", "white") if filled else (INK, MUTED)
+    out = box(x, y, w, h, fill=TEAL if filled else "white")
+    return out + text(x + 12, y + 24, title, 13, 700, ink) + lines(x + 12, y + 44, rows, size=11.5, fill=muted, gap=15)
+
+
+BW, GAP = 118, 18
+flow = [
+    ("Schema", ["Node types,", "defined in YAML"]),
+    ("Data", ["Nodes and their", "relationships,", "on branches"]),
+    ("Transforms", ["Turn data into", "configurations"]),
+    ("Artifacts", ["Configurations", "for your tools"]),
+]
+body = ""
+for i, (title, rows) in enumerate(flow):
+    x = 16 + i * (BW + GAP)
+    body += block(x, 16, BW, 90, title, rows, filled=i == len(flow) - 1)
+    if i < len(flow) - 1:
+        body += path(f"M{x + BW + 1} 61 H{x + BW + GAP - 2}", marker="arrow")
+body += block(40, 150, 170, 70, "Generators", ["Create data from a", "service request"])
+body += block(226, 150, 294, 70, "IPAM and resource managers", ["Prefixes and IP addresses, and pools", "that hand out the next free one"])
+body += path("M150 148 L196 110", marker="arrow") + path("M330 148 L236 110", marker="arrow")
+write(
+    "infrahub-overview.svg",
+    236,
+    "What is in Infrahub",
+    "A schema defines the node types in YAML. The data holds the nodes and their relationships, on branches. Transforms turn the data "
+    "into configurations, the artifacts, for your tools. Below the data, Generators create data from a service request, and IPAM and "
+    "resource managers hold prefixes and IP addresses, and pools that hand out the next free one.",
+    body,
+)
+
+# 11c. The menu and the schema that defines its items, an excerpt of schemas/sp/service_l3vpn.yml and the labels of menus/menu.yml.
+body = box(16, 16, 300, 214)
+body += kind(30, 38, "schemas/sp/service_l3vpn.yml", "start")
+body += code(30, 66, [
+    "nodes:",
+    [("  - name: L3Vpn", TEAL)],
+    [("    namespace: Service", TEAL)],
+    "    attributes:",
+    "      - name: name",
+    "        kind: Text",
+    "    relationships:",
+    [("      - name: sites", ORANGE)],
+    [("        peer: ServiceL3VpnSite", ORANGE)],
+], size=12, gap=18)
+body += box(356, 16, 188, 124, stroke=SLATE)
+body += text(372, 42, "Service Catalog", 12.5, 700)
+body += box(364, 52, 172, 26, stroke=TEAL, fill=TEAL_BG, rx=6) + text(384, 70, "L3 VPNs", 12.5, 700, TEAL)
+body += text(384, 98, "SD-WAN", 12.5, 400, MUTED)
+body += text(372, 126, "Backbone", 12.5, 700)
+body += path("M148 80 C250 80, 290 65, 360 65", marker="arrow")
+body += text(356, 166, "In the database", 10.5, 600, MUTED)
+body += box(356, 176, 76, 44, rx=8) + text(394, 203, "L3 VPN", 12, 700, INK, "middle")
+body += box(470, 176, 74, 44, rx=8) + text(507, 203, "L3VPN Site", 12, 700, INK, "middle")
+body += path("M434 198 H466", stroke=ORANGE, marker="arrow-orange") + text(451, 190, "sites", 10.5, 700, ORANGE, "middle")
+write(
+    "menu-schema.svg",
+    246,
+    "A schema file defines the items of the menu",
+    "The schema file schemas/sp/service_l3vpn.yml defines the node type L3Vpn in the namespace Service, with the attribute name, of "
+    "kind Text, and the relationship sites to ServiceL3VpnSite. An arrow links the type to the item L3 VPNs of the menu, under "
+    "Service Catalog, beside SD-WAN and above Backbone. In the database, an L3 VPN is linked by sites to an L3VPN Site.",
+    body,
+)
+
+
+# 12. What a resource manager does, in general terms: the pools of the demo are in topo-pools.svg.
+body = box(16, 16, 300, 128)
+body += text(30, 40, "Pool", 13, 700) + text(30, 57, "A range of prefixes, addresses or numbers", 10.5, 400, SLATE)
+CELL, STEP, NEXT = 30, 36, 3
+for i in range(7):
+    x = 30 + i * STEP
+    used, nxt = i < NEXT, i == NEXT
+    body += box(x, 72, CELL, 26, stroke=ORANGE if nxt else SLATE, fill=ORANGE_BG if nxt else SLATE_BG if used else "white", rx=5,
+                width=2 if nxt else 1)
+body += text(30 + 7 * STEP - 2, 90, "…", 12, 400, SLATE)
+body += box(30, 112, 12, 12, stroke=SLATE, fill=SLATE_BG, rx=3) + text(48, 122, "in use", 11, 400, MUTED)
+body += box(104, 112, 12, 12, stroke=ORANGE, fill=ORANGE_BG, rx=3) + text(122, 122, "next free", 11, 400, MUTED)
+body += path("M318 85 H352", stroke=ORANGE, marker="arrow-orange")
+body += box(356, 56, 188, 58, stroke=ORANGE, rx=10)
+body += text(370, 80, "A new link, router or", 12, 700) + text(370, 96, "service gets that value", 12, 700)
+body += text(16, 172, "The pool records each value it gives, so it never gives one twice.", 12, 600, TEAL)
+kinds = [("IP prefixes", "a /30 for each link"), ("IP addresses", "a loopback for each router"), ("Numbers", "VLAN IDs, AS numbers")]
+KW, KGAP = 168, 12
+for i, (title, example) in enumerate(kinds):
+    x = 16 + i * (KW + KGAP)
+    body += box(x, 188, KW, 54, rx=8) + text(x + 12, 210, title, 12.5, 700) + text(x + 12, 228, example, 11, 400, MUTED)
+write(
+    "resource-manager.svg",
+    258,
+    "What a resource manager does",
+    "A pool holds a range of prefixes, addresses or numbers. Some values of the range are in use; the pool gives the next free one "
+    "to a new link, router or service. The pool records each value it gives, so it never gives one twice. A pool can hold IP "
+    "prefixes, such as a /30 for each link, IP addresses, such as a loopback for each router, or numbers, such as VLAN IDs and AS numbers.",
+    body,
+)
+
+
+# 13. The three levels of intent, after the slide "Intent exists at three levels" of the OpsMill decks, with an L3VPN of this sandbox.
+LEVELS = [
+    ("Service", "What do I want?", "An L3VPN between London and Zurich", "#effafb", "#63cdd4", "Service Catalog", "trading-floor-vpn"),
+    ("Technical", "What does that mean?", "A VRF, PE-CE /30s and BGP sessions", "#ecf0f7", "#426db1", "Backbone, IPAM, Inventory", "VRF, prefixes, sessions"),
+    ("Component", "What does each router get?", "Its configuration", "#f2e9f3", "#78258a", "Artifacts", "the configuration of pe-01"),
+]
+STEPS = [("Generate", "Generator generate_l3vpn, in Python"), ("Translate", "Transform pe_arista_eos, Python and Jinja2")]
+body = text(346, 28, "In this sandbox", 11, 700, SLATE)
+BAND_H, BAND_GAP, TOP = 64, 46, 38
+for i, (name, question, example, fill, stroke, where, sample) in enumerate(LEVELS):
+    y = TOP + i * (BAND_H + BAND_GAP)
+    body += box(16, y, 314, BAND_H, stroke=stroke, fill=fill, rx=10, width=2)
+    body += text(30, y + 26, name, 15, 700) + text(30 + len(name) * 9.6 + 10, y + 26, question, 11.5, 400, "#706791")
+    body += text(30, y + 47, example, 12, 400, INK)
+    body += text(346, y + 26, where, 12, 700, INK) + code(346, y + 45, [[(sample, SLATE)]], size=10.5)
+    if i < len(STEPS):
+        step, how = STEPS[i]
+        arrow_top = y + BAND_H + 4
+        body += path(f"M44 {arrow_top} V{arrow_top + BAND_GAP - 10}", stroke=SLATE, width=2.5, marker="arrow-slate")
+        body += text(60, arrow_top + 18, step, 12.5, 700, INK) + text(60, arrow_top + 33, how, 11, 400, LEVELS[i + 1][4])
+write(
+    "intent-levels.svg",
+    TOP + 3 * BAND_H + 2 * BAND_GAP + 14,
+    "Intent at three levels",
+    "Service: what do I want? An L3VPN between London and Zurich; in this sandbox, in the Service Catalog, such as trading-floor-vpn. "
+    "Generate: the Generator generate_l3vpn, in Python, turns it into the technical level. Technical: what does that mean? A VRF, "
+    "PE-CE /30s and BGP sessions; in this sandbox, under Backbone, IPAM and Inventory. Translate: the transform pe_arista_eos, Python "
+    "and Jinja2, turns it into the component level. Component: what does each router get? Its configuration; in this sandbox, the "
+    "artifacts, such as the configuration of pe-01.",
+    body,
 )

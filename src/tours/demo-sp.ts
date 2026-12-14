@@ -1,13 +1,17 @@
 import addPeRequest from "../images/add-pe-request.svg?raw";
 import artifactGroups from "../images/artifact-groups.svg?raw";
 import backboneModel from "../images/backbone-model.svg?raw";
+import branches from "../images/branches.svg?raw";
 import configExample from "../images/config-example.svg?raw";
 import configPipeline from "../images/config-pipeline.svg?raw";
 // The picture of the documentation in infrahub-sandbox-pipelines, with the service portal above it; bundled because the documentation serves its picture under a name that changes with its content.
 import topology from "../images/demo-sp.svg?raw";
 import generatorDefinition from "../images/generator-definition.svg?raw";
 import generatorFlow from "../images/generator-flow.svg?raw";
+import intentLevels from "../images/intent-levels.svg?raw";
 import l3vpnRequest from "../images/l3vpn-request.svg?raw";
+import menuSchema from "../images/menu-schema.svg?raw";
+import resourceManager from "../images/resource-manager.svg?raw";
 import tradingFloorVpn from "../images/l3vpn-trading-floor.svg?raw";
 import serviceRequest from "../images/service-request.svg?raw";
 import topoAs from "../images/topo-as.svg?raw";
@@ -20,6 +24,7 @@ import topoPools from "../images/topo-pools.svg?raw";
 import topoSessions from "../images/topo-sessions.svg?raw";
 import triggerRules from "../images/trigger-rules.svg?raw";
 import { picture } from "../picture";
+import { infrahubOverview } from "../steps";
 import { linkOn, type Section, type TourStep } from "../tour";
 
 const PORTAL_URL = "https://portal-demo-sp.opsmill.app";
@@ -56,12 +61,33 @@ const welcome: TourStep = {
 
 const basics: TourStep[] = [
   welcome,
+  infrahubOverview,
+  {
+    popover: {
+      title: "What you will see",
+      description: `This sandbox holds intent at three levels. You request a service, a Generator turns it into the technical data of the network, and a transform renders that data into the configuration of each router.${picture(intentLevels)}`,
+      popoverClass: WIDE,
+    },
+  },
   {
     element: '[data-testid="sidebar"]',
     popover: {
       title: "Menu",
+      description: `Each item of this menu opens a type of node, such as L3 VPNs. You define these types in a ${inRepository("schemas/sp/service_l3vpn.yml", "schema file")} in YAML, to represent your own network, and Infrahub creates the pages and the API from it.${picture(menuSchema)}`,
+      side: "right",
+      popoverClass: WIDE,
+    },
+  },
+  {
+    // The menu groups have no data-testid, so the step finds this one by its label.
+    element: () =>
+      [...document.querySelectorAll('[data-testid="sidebar"] button')].find(
+        (button) => button.textContent?.trim() === "Service Catalog",
+      ) ?? document.body,
+    popover: {
+      title: "Service Catalog",
       description:
-        "The menu groups the nodes of this sandbox: Service Catalog holds the services of the customers, Backbone the MPLS backbone and its routing, and Inventory the routers and their interfaces.",
+        "The services that customers request, such as their L3VPNs: the top level of intent. A service requested in the service portal is on its own branch until it is merged.",
       side: "right",
     },
   },
@@ -77,8 +103,9 @@ const basics: TourStep[] = [
     element: '[data-testid="branch-selector-trigger"]',
     popover: {
       title: "Branches",
-      description:
-        "Each request from the service portal opens a branch, such as <code>service/l3vpn-…</code>. Select it here to view the data the request created, without changing the main branch.",
+      description: `Each request from the service portal opens a branch, such as <code>service/l3vpn-…</code>, and saves its changes there. Select a branch here to view its data. Its changes reach main only when someone merges its proposed change.${picture(branches)}`,
+      side: "bottom",
+      popoverClass: WIDE,
     },
   },
   {
@@ -152,23 +179,18 @@ const backbone: TourStep[] = [
 
 const services: TourStep[] = [
   {
-    // The menu groups have no data-testid, so the step finds this one by its label.
-    element: () =>
-      [...document.querySelectorAll('[data-testid="sidebar"] button')].find(
-        (button) => button.textContent?.trim() === "Service Catalog",
-      ) ?? document.body,
     popover: {
-      title: "Service Catalog",
-      description:
-        "The services of the customers, such as their L3VPNs. A service requested in the service portal is on its own branch until it is merged. Next opens the L3VPNs.",
-      side: "right",
+      title: "Resource managers",
+      description: `A resource manager is a pool of IP prefixes, IP addresses or numbers. It gives the next free value to each new link, router or service.${picture(resourceManager)}`,
+      popoverClass: WIDE,
     },
   },
   {
-    ...listOf("ServiceL3Vpn"),
+    page: "/resource-manager",
+    element: onListOf("CoreResourcePool"),
     popover: {
-      title: "L3VPNs",
-      description: `Each L3VPN of a customer, with its VPN ID, tenant, VRF and customer AS. Open one to view its sites: trading-floor-vpn joins London and Zurich.${picture(tradingFloorVpn)}`,
+      title: "Resource pools",
+      description: `The pools of this sandbox, and where their values go on the backbone.${picture(topoPools)}`,
       popoverClass: WIDE,
     },
   },
@@ -182,11 +204,10 @@ const services: TourStep[] = [
     },
   },
   {
-    page: "/resource-manager",
-    element: onListOf("CoreResourcePool"),
+    ...listOf("ServiceL3Vpn"),
     popover: {
-      title: "Resource pools",
-      description: `The Generators and the service portal take new addresses and numbers from these pools. The dataset of the sandbox set the loopbacks and core links of the 8 PE routers and the VPN IDs of its two L3VPNs; the L3VPN Generator took their /30s, customer AS and VLANs from the pools.${picture(topoPools)}`,
+      title: "L3VPNs",
+      description: `Each L3VPN of a customer, with its VPN ID, tenant, VRF and customer AS. Open one to view its sites: trading-floor-vpn joins London and Zurich.${picture(tradingFloorVpn)}`,
       popoverClass: WIDE,
     },
   },
@@ -361,7 +382,12 @@ const review: TourStep[] = [
 ];
 
 const sections: Section[] = [
-  { id: "basics", title: "Get around", summary: "The menu, search, branches and accounts.", steps: basics },
+  {
+    id: "basics",
+    title: "Get around",
+    summary: "What is in Infrahub, the three levels of intent, the menu, the service catalog and branches.",
+    steps: basics,
+  },
   {
     id: "backbone",
     title: "The backbone",
@@ -370,8 +396,8 @@ const sections: Section[] = [
   },
   {
     id: "services",
-    title: "Services and IPAM",
-    summary: "The L3VPNs, their addresses and the pools they come from.",
+    title: "Resources and services",
+    summary: "The pools that hand out addresses, AS numbers and VLANs, and the L3VPNs that use them.",
     steps: services,
   },
   {

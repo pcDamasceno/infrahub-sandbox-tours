@@ -4,7 +4,7 @@ Guided tours for the public Infrahub sandboxes, built with [Driver.js](https://d
 
 Each application gets one script, `dist/<id>/latest.js`, with its steps, illustrations and Driver.js styles included. The sandbox Worker selects the script by exact hostname. The tour waits for the application, starts once per browser and can be reopened from the banner.
 
-The script also adds the kapa.ai "Ask AI" button to pages with a tour.
+The third-party “Ask AI” widget is off by default. Only after approving `https://widget.kapa.ai/kapa-widget.bundle.js`, build with `VITE_ENABLE_KAPA=true` to load it once the authenticated Infrahub menu appears. The portal never loads it.
 
 ## Run it locally
 

@@ -11,4 +11,7 @@ test("each app loads a standalone script with only its own steps", async () => {
   assert.doesNotMatch(portal, /authenticated-menu-trigger/);
   assert.match(portal, /stSidebarNav/);
   assert.doesNotMatch(infrahub, /stSidebarNav/);
+  assert.doesNotMatch(portal, /widget\.kapa\.ai/);
+  if (process.env.VITE_ENABLE_KAPA === "true") assert.match(infrahub, /widget\.kapa\.ai/);
+  else assert.doesNotMatch(infrahub, /widget\.kapa\.ai/);
 });

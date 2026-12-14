@@ -1,7 +1,6 @@
 import { type Driver, driver, type PopoverDOM } from "driver.js";
 import driverCss from "driver.js/dist/driver.css?inline";
 
-import { addKapaWidget } from "./kapa";
 import { openPage, type Section, type TourStep } from "./tour";
 import { track } from "./track";
 
@@ -62,7 +61,6 @@ const tourCss = `
 `;
 
 export async function start(tour: Tour) {
-  addKapaWidget();
   await waitFor(tour.startsAfter);
   document.head.append(Object.assign(document.createElement("style"), { textContent: driverCss + tourCss }));
   document.body.prepend(createBanner(() => openMenu(tour)));

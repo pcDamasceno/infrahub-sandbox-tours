@@ -1,0 +1,65 @@
+name: Sandbox tours
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: node --test scripts/check-bundles.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tours
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PUBLISH_TOURS == 'true'
+    runs-on: ubuntu-latest
+    environment: sandbox-tours
+    concurrency: sandbox-tours
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tours
+          path: dist
+      - name: Publish versioned scripts before updating the live copies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_REGION: auto
+          AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+        run: |
+          for file in dist/*/latest.js; do
+            id=$(basename "$(dirname "$file")")
+            aws s3 cp "$file" "s3://opsmill-sandbox-tours/$id/$GITHUB_SHA.js" \
+              --content-type application/javascript --cache-control 'public,max-age=31536000,immutable'
+          done
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping live copies: main has moved to $main_sha."
+            exit 0
+          fi
+          aws s3 cp dist/ s3://opsmill-sandbox-tours/ --recursive --exclude '*' --include '*/latest.js' \
+            --content-type application/javascript --cache-control 'public,max-age=60'

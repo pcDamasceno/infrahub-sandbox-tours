@@ -2,28 +2,31 @@
 
 Guided tours for the public Infrahub sandboxes, built with [Driver.js](https://driverjs.com). Requirements: [INFP-783](https://opsmill.atlassian.net/browse/INFP-783).
 
-The build is one script, `dist/sandbox-tours.js`, with the Driver.js styles included. On a sandbox page, the script reads the host name, picks the tour of that sandbox and starts it once the visitor is logged in. A tour in several parts starts with a menu of its parts, and the menu opens again at the end of each part. The tour starts by itself once per browser; a banner at the top of the page, with a **Start the tour** button, starts it again at any time. The banner pushes the page down, so it covers none of it.
+Each application gets one script, `dist/<id>/latest.js`, with its steps, illustrations and Driver.js styles included. The sandbox Worker selects the script by exact hostname. The tour waits for the application, starts once per browser and can be reopened from the banner.
 
-The script also adds the kapa.ai "Ask AI" button of docs.infrahub.app to every sandbox page, so visitors can ask questions about Infrahub from the documentation.
+The third-party “Ask AI” widget is off by default. Only after approving `https://widget.kapa.ai/kapa-widget.bundle.js`, build with `VITE_ENABLE_KAPA=true` to load it once the authenticated Infrahub menu appears. The portal never loads it.
 
 ## Run it locally
 
 ```bash
 pnpm install
-pnpm dev        # serves the script at http://localhost:5173/src/main.ts
+pnpm dev        # serves the entries at http://localhost:5173/src/entries/
 pnpm test
-pnpm build      # writes dist/sandbox-tours.js
+pnpm build
+node --test scripts/check-bundles.mjs
 ```
 
 To load the script into a page, add this bookmarklet to your browser and click it on the page:
 
 ```text
-javascript:(()=>{const s=document.createElement("script");s.type="module";s.src="http://localhost:5173/src/main.ts?"+Date.now();document.head.append(s)})()
+javascript:(()=>{const s=document.createElement("script");s.type="module";s.src="http://localhost:5173/src/entries/demo-sp.ts?"+Date.now();document.head.append(s)})()
 ```
 
-- On a local Infrahub, log in, open `http://localhost:8000/?sandbox-tour=demo-sp`, then click the bookmarklet. The `sandbox-tour` parameter picks the tour, because `localhost` names no sandbox, and starts it even if you have already viewed it.
-- On a local service portal, such as the one of infrahub-demo-sp at `http://localhost:8501`, open `http://localhost:8501/?sandbox-tour=portal-demo-sp`, then click the bookmarklet.
-- On a live sandbox, such as `infrahub-demo-sp.opsmill.app`, click the bookmarklet. The host name picks the tour. Add `?sandbox-tour=demo-sp` to the address to view it again. Chrome may ask to allow access to your local network; this was not tested.
+Log in locally and click the bookmarklet. For the portal, replace `demo-sp.ts` with `portal-demo-sp.ts`. `?sandbox-tour=<id>` replays the loaded tour only.
+
+## Publish
+
+The workflow builds on pull requests. To publish from `main`, set `PUBLISH_TOURS=true`, configure `CLOUDFLARE_ACCOUNT_ID` and put bucket-scoped `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the `sandbox-tours` environment restricted to `main`. Enable this only in the trusted publishing repository. Each push or manual run uploads `<id>/<commit>.js` before `<id>/latest.js`. To roll back, copy a previous version to `latest.js` with `Content-Type: application/javascript` and `Cache-Control: public,max-age=60`. Clear the assignment before retiring a tour.
 
 The browser console shows each event with the prefix `[sandbox-tours]`.
 
@@ -42,8 +45,8 @@ The completion rate of a part is the share of its `tour_ended` events with `reas
 
 ## Add a tour
 
-1. Create `src/tours/<demo>.ts` with the steps, or with a list of parts (`Section` in `src/tour.ts`), each with an `id`, a title, a one-line summary and its steps. `<demo>` is the part of the host name after the service name, for example `demo-sp` in `infrahub-demo-sp.opsmill.app`. The tour of a service portal is named `portal-<demo>`, for example `portal-demo-sp` for `portal-demo-sp.opsmill.app`: on that host, it is picked before the Infrahub tour of the same demo.
-2. Add it to `tours` in `src/main.ts`, with the element the tour waits for before it starts: the logged-in interface for Infrahub, the menu for a service portal. A tour in parts can also have a `picture`, which shows beside the menu of its parts, as the topology of demo-sp does.
+1. Create `src/tours/<id>.ts` with steps or sections. Use 1–63 lowercase letters, digits or hyphens, starting with a letter or digit.
+2. Add `src/entries/<id>.ts` calling `start` with the same ID, the selector to wait for, sections and an optional menu picture. After publication assign the ID to the application in Infrahub.
 
 Point each step at a `data-testid` attribute of the interface when one exists. The service portals are Streamlit apps, whose elements have Streamlit's own `data-testid` attributes, such as `stSidebarNav`. To show a step on another page, set its `page` to the path of the page, such as `page: "/objects/DcimDevice"`. Next and Previous open that page without reloading it, then wait up to 10 seconds for the element of the step. The address of that page keeps only the `branch`, `at` and `sandbox-tour` parameters of the page before: the filters, sorting and other settings of an Infrahub list belong to that list; `src/tours/demo-sp.ts` has examples. Infrahub opens a node by its ID, which differs between deployments, so for the page of one node use `linkOn()` from `src/tour.ts`: it reads the link to the node on the page of the step before, as the configurations part of the demo-sp tour does for pe-01. Give a step on a page an element that only that page has. The list pages of Infrahub share their elements, so `src/tours/demo-sp.ts` finds the list of a kind by the link to its schema in the page header.
 
@@ -57,7 +60,6 @@ The pictures of the demo-sp tours:
 ## Not done yet
 
 - Send the events to PostHog, with the sandbox name on every event.
-- Decide where the built script is hosted, and add its `<script>` tag to the Cloudflare Worker that adds the trackers to the sandbox pages (`sandbox-request-handler` in `opsmill/terraform-config`).
 - Decide whether the sandboxes need a consent banner. INFP-783 requires one, and the sandboxes have none today.
 - Write the tours of the other sandboxes, and have the tour text reviewed.
 - Add the sandbox domains to the allowed domains of the kapa.ai integration `296dff8a-e375-4941-82ae-1d95f1effa44`, for example `^https://[\w-]+\.opsmill\.app$`. kapa.ai allows `http://localhost` by default.

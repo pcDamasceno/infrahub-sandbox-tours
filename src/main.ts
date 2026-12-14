@@ -18,9 +18,15 @@ const ELEMENT_WAIT_MS = 10_000;
 
 // A portal host, such as portal-demo-sp.opsmill.app, matches its "portal-" tour before the Infrahub tour of the same demo.
 // The picture of a tour in parts, such as the topology of its demo, shows beside the menu of its parts, and its intro, such as a link to the service portal of the demo, above them.
-const tours: Record<string, { startsAfter: string; sections: Section[]; picture?: string; intro?: string }> = {
-  "demo-sp": { startsAfter: INFRAHUB_LOGGED_IN, sections: demoSp, picture: demoSpTopology, intro: demoSpPortalLink },
-  "portal-demo-sp": { startsAfter: PORTAL_LOADED, sections: portalDemoSp },
+const tours: Record<string, { title: string; startsAfter: string; sections: Section[]; picture?: string; intro?: string }> = {
+  "demo-sp": {
+    title: "Service Provider Sandbox",
+    startsAfter: INFRAHUB_LOGGED_IN,
+    sections: demoSp,
+    picture: demoSpTopology,
+    intro: demoSpPortalLink,
+  },
+  "portal-demo-sp": { title: "Service Provider Sandbox", startsAfter: PORTAL_LOADED, sections: portalDemoSp },
 };
 
 // Driver.js limits popovers to 300 px, too narrow for a picture.
@@ -109,14 +115,14 @@ function openMenu(name: string, sections: Section[]) {
     .map((section, i) => `<button type="button" data-section="${i}"><b>${section.title}</b>${section.summary}</button>`)
     .join("");
   const parts = `<div class="sandbox-tour-parts">${buttons}</div>`;
-  const { picture, intro = "" } = tours[name] ?? {};
+  const { title, picture, intro = "" } = tours[name] ?? {};
   const menu = driver({
     popoverClass: picture ? "sandbox-tour-menu sandbox-tour-menu-picture" : "sandbox-tour-menu",
     showButtons: ["close"],
     steps: [
       {
         popover: {
-          title: "Tour of this sandbox",
+          title,
           description: `Pick a part. Each one takes a few steps, and <b>Start the tour</b>, at the top of the page, opens this list again.${intro}${picture ? `<div class="sandbox-tour-menu-body">${picture}${parts}</div>` : parts}`,
           onPopoverRender: (popover) => {
             rememberPictures(popover, menu);

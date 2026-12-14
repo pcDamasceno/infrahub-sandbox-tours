@@ -3,26 +3,11 @@ import driverCss from "driver.js/dist/driver.css?inline";
 
 import { addKapaWidget } from "./kapa";
 import { openPage, type Section, type TourStep } from "./tour";
-import { tourNameFromHost } from "./tour-name";
-import demoSp, { topologyPicture as demoSpTopology } from "./tours/demo-sp";
-import portalDemoSp from "./tours/portal-demo-sp";
 import { track } from "./track";
-
-// A tour starts once its first element exists: Infrahub tours point at the logged-in interface, and visitors arrive on the login page.
-const INFRAHUB_LOGGED_IN = '[data-testid="authenticated-menu-trigger"]';
-const PORTAL_LOADED = '[data-testid="stSidebarNav"]';
 
 const ELEMENT_WAIT_MS = 10_000;
 
-// A tour in one part starts without a menu.
-const onePart = (steps: TourStep[]): Section[] => [{ id: "tour", title: "", summary: "", steps }];
-
-// A portal host, such as portal-demo-sp.opsmill.app, matches its "portal-" tour before the Infrahub tour of the same demo.
-// The picture of a tour in parts, such as the topology of its demo, shows beside the menu of its parts.
-const tours: Record<string, { startsAfter: string; sections: Section[]; picture?: string }> = {
-  "demo-sp": { startsAfter: INFRAHUB_LOGGED_IN, sections: demoSp, picture: demoSpTopology },
-  "portal-demo-sp": { startsAfter: PORTAL_LOADED, sections: onePart(portalDemoSp) },
-};
+type Tour = { name: string; startsAfter: string; sections: Section[]; picture?: string };
 
 // Driver.js limits popovers to 300 px, too narrow for a picture.
 // Streamlit's sidebar (z-index 999991) sits above the overlay Driver.js sets inline (10000), so the overlay would not dim it.
@@ -76,33 +61,27 @@ const tourCss = `
 [data-testid="stApp"] { top: ${BANNER_HEIGHT} !important; }
 `;
 
-addKapaWidget();
-
-// ?sandbox-tour=<name> starts a tour on any host, even if it was already seen: used to test on a local Infrahub.
-const forcedName = new URLSearchParams(location.search).get("sandbox-tour");
-const name = forcedName ?? tourNameFromHost(location.hostname, Object.keys(tours));
-const tour = name ? tours[name] : undefined;
-
-if (name && tour) {
-  waitFor(tour.startsAfter).then(() => {
-    document.head.append(Object.assign(document.createElement("style"), { textContent: driverCss + tourCss }));
-    document.body.prepend(createBanner(() => openMenu(name, tour.sections)));
-    if (forcedName || !localStorage.getItem(seenKey(name))) openMenu(name, tour.sections);
-  });
+export async function start(tour: Tour) {
+  addKapaWidget();
+  await waitFor(tour.startsAfter);
+  document.head.append(Object.assign(document.createElement("style"), { textContent: driverCss + tourCss }));
+  document.body.prepend(createBanner(() => openMenu(tour)));
+  const replay = new URLSearchParams(location.search).get("sandbox-tour") === tour.name;
+  if (replay || !localStorage.getItem(seenKey(tour.name))) openMenu(tour);
 }
 
 // The menu or the part on screen: opening another one ends it.
 let active: Driver | undefined;
 
 /** Shows the menu of the parts of a tour, or starts the tour when it has one part. */
-function openMenu(name: string, sections: Section[]) {
-  if (sections.length === 1) return run(name, sections, sections[0]);
+function openMenu(tour: Tour) {
+  const { name, sections, picture } = tour;
+  if (sections.length === 1) return run(tour, sections[0]);
   active?.destroy();
   const buttons = sections
     .map((section, i) => `<button type="button" data-section="${i}"><b>${section.title}</b>${section.summary}</button>`)
     .join("");
   const parts = `<div class="sandbox-tour-parts">${buttons}</div>`;
-  const picture = tours[name]?.picture;
   const menu = driver({
     popoverClass: picture ? "sandbox-tour-menu sandbox-tour-menu-picture" : "sandbox-tour-menu",
     showButtons: ["close"],
@@ -114,7 +93,7 @@ function openMenu(name: string, sections: Section[]) {
           onPopoverRender: (popover) => {
             rememberPictures(popover, menu);
             for (const button of popover.description.querySelectorAll<HTMLButtonElement>("button[data-section]")) {
-              button.addEventListener("click", () => run(name, sections, sections[Number(button.dataset.section)]));
+              button.addEventListener("click", () => run(tour, sections[Number(button.dataset.section)]));
             }
           },
         },
@@ -130,7 +109,8 @@ function openMenu(name: string, sections: Section[]) {
   menu.drive();
 }
 
-function run(name: string, sections: Section[], section: Section) {
+function run(config: Tour, section: Section) {
+  const { name, sections } = config;
   active?.destroy();
   // The events of a tour in parts name the part.
   const part = sections.length > 1 ? { section: section.id } : {};
@@ -151,7 +131,7 @@ function run(name: string, sections: Section[], section: Section) {
       track(name, "tour_ended", { ...part, reason, step: (index ?? 0) + 1 });
       localStorage.setItem(seenKey(name), "1");
       // At the end of a part, the menu offers the other parts.
-      if (reason === "done" && sections.length > 1) openMenu(name, sections);
+      if (reason === "done" && sections.length > 1) openMenu(config);
     },
   });
   active = tour;

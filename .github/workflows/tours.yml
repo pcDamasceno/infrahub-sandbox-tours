@@ -45,6 +45,7 @@ jobs:
           path: dist
       - name: Publish versioned scripts before updating the live copies
         env:
+          GH_TOKEN: ${{ github.token }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_REGION: auto
@@ -55,5 +56,10 @@ jobs:
             aws s3 cp "$file" "s3://opsmill-sandbox-tours/$id/$GITHUB_SHA.js" \
               --content-type application/javascript --cache-control 'public,max-age=31536000,immutable'
           done
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping live copies: main has moved to $main_sha."
+            exit 0
+          fi
           aws s3 cp dist/ s3://opsmill-sandbox-tours/ --recursive --exclude '*' --include '*/latest.js' \
             --content-type application/javascript --cache-control 'public,max-age=60'
